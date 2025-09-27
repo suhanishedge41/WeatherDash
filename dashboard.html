@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Weather App</title>
+
+    <link rel="stylesheet" href="style.css"/>
+    <script defer src="script.js"></script>
+    <link rel="stylesheet"
+          href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"/>
+
+    <style>
+        .header {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(255,255,255,0.95);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 28px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+            z-index: 999;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        body.dark-mode .header {
+            background: rgba(30,41,59,0.95);
+        }
+        .header .logo {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .header .logo img {
+            height: 40px;
+            width: 40px;
+            object-fit: contain;
+        }
+        .header .logo span {
+            font-size: 20px;
+            font-weight: 600;
+            color: #051826;
+        }
+        body.dark-mode .header .logo span {
+            color: #e2e8f0;
+        }
+        .header .nav-buttons {
+            display: flex;
+            gap: 12px;
+        }
+        .header button {
+            padding: 8px 14px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #fff;
+            background: #0ea5e9;
+            transition: transform 0.2s, background 0.2s;
+        }
+        .header button:hover {
+            transform: scale(1.05);
+            background: #2563eb;
+        }
+        .container { margin-top: 88px; }
+
+        @media (max-width: 768px) {
+            .header { flex-direction: column; align-items: flex-start; padding: 12px 16px; gap: 8px; }
+            .header .nav-buttons { width: 100%; justify-content: flex-start; }
+            .header .nav-buttons button { flex: 1; font-size: 13px; }
+        }
+
+        .footer {
+            margin-top: 40px;
+            padding: 28px 20px;
+            background: rgba(255,255,255,0.95);
+            border-radius: 16px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 12px;
+            text-align: center;
+            transition: background 0.3s ease, color 0.3s ease;
+        }
+        body.dark-mode .footer {
+            background: rgba(30,41,59,0.95);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+        }
+        .footer .footer-logo-container { display: flex; align-items: center; gap: 8px; }
+        .footer .footer-logo-container img { width: 40px; height: 40px; object-fit: contain; }
+        .footer .footer-logo-container span { font-size: 20px; font-weight: 600; color: #051826; }
+        body.dark-mode .footer .footer-logo-container span { color: #e2e8f0; }
+        .footer .footer-copy { font-size: 14px; color: #4b5563; }
+        body.dark-mode .footer .footer-copy { color: #94a3b8; }
+
+        .ws-overlay {
+            position: fixed; inset: 0; z-index: 1500; display: none;
+            align-items: center; justify-content: center; pointer-events: none;
+            background: rgba(0,0,0,0.18);
+        }
+        .ws-popup {
+            pointer-events: auto; width: 680px; max-width: calc(100% - 40px);
+            background: #ffffff; border-radius: 14px; box-shadow: 0 30px 80px rgba(8,20,50,0.28);
+            display: flex; gap: 20px; align-items: center; padding: 20px 22px;
+            transform: translateY(10px) scale(.96); opacity: 0; transition: all 300ms cubic-bezier(.2,.9,.2,1);
+            position: relative;
+        }
+        .ws-popup.show { transform: translateY(0) scale(1); opacity: 1; }
+        .ws-cartoon { width: 180px; height: 180px; flex: 0 0 180px; object-fit: contain; border-radius: 10px; }
+        .ws-content { flex: 1 1 auto; min-width: 0; }
+        .ws-title { font-weight: 800; font-size: 20px; margin-bottom: 8px; color: #0f172a; }
+        .ws-text { font-size: 16px; color: #334155; line-height: 1.35; margin-bottom: 12px; }
+        .ws-clothes { font-weight: 800; color: #0ea5e9; font-size: 15px; }
+        .ws-close { position: absolute; top: 12px; right: 12px; background: transparent; border: none; font-size: 20px; color: #94a3b8; cursor: pointer; }
+
+        body.dark-mode .ws-popup { background: linear-gradient(180deg,#071027,#07172a); color: #e6eef8; box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+        body.dark-mode .ws-title { color: #e6eef8; }
+        body.dark-mode .ws-text { color: #cbd5e1; }
+        body.dark-mode .ws-clothes { color: #60a5fa; }
+        body.dark-mode .ws-close { color: #93a3b8; }
+
+        @media (max-width: 880px) {
+            .ws-popup { width: 92%; padding: 16px; gap: 14px; }
+            .ws-cartoon { width: 140px; height: 140px; flex-basis: 140px; }
+            .ws-title { font-size: 18px; }
+            .ws-text { font-size: 15px; }
+        }
+        @media (max-width: 520px) {
+            .ws-popup { width: 94%; flex-direction: column; padding: 14px; gap: 10px; }
+            .ws-cartoon { width: 120px; height: 120px; flex-basis: 120px; }
+            .ws-title { font-size: 17px; text-align: center; }
+            .ws-text { font-size: 15px; text-align: center; }
+            .ws-clothes { text-align: center; }
+        }
+
+        .back-arrow {
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; color: #0ea5e9; cursor: pointer; margin-right: 12px;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="logo-container" style="display:flex;align-items:center;">
+            <div class="back-arrow" onclick="window.location.href='index.html'" title="Go back">
+                <i class="fa-solid fa-arrow-left"></i>
+            </div>
+            <div class="logo">
+                <img src="logo.png" alt="WeatherDash Logo"/>
+                <span>WeatherDash</span>
+            </div>
+        </div>
+        <div class="nav-buttons">
+            <button id="modeToggle">🌙 Dark Mode</button>
+            <button id="getSuggestions">Get Suggestions</button>
+        </div>
+    </header>
+
+    <div class="container">
+        <div class="weather-input">
+            <div class="input-group">
+                <input type="text" id="userLocation" placeholder="Search for places..."/>
+                <select class="converter" id="converter">
+                    <option>°C</option>
+                    <option>°F</option>
+                </select>
+                <i class="fa fa-search" onclick="findUserLocation()"></i>
+            </div>
+            <div class="weatherIcon" aria-hidden="true"></div>
+            <h2 class="temperature">--</h2>
+            <div class="feelslike">--</div>
+            <div class="description">--</div>
+            <hr/>
+            <div class="date">--</div>
+            <div class="city">--</div>
+        </div>
+
+        <div class="weather-output">
+            <h2 class="heading">Today's Highlights</h2>
+            <div class="Highligh">
+                <div class="highlight humidity">
+                    <div class="label">Humidity</div>
+                    <i class="fa-solid fa-water"></i>
+                    <h1 id="HValue">--</h1>
+                </div>
+                <div class="highlight wind-speed">
+                    <div class="label">Wind Speed</div>
+                    <i class="fa-solid fa-wind"></i>
+                    <h1 id="WValue">--</h1>
+                </div>
+                <div class="highlight clouds">
+                    <div class="label">Clouds</div>
+                    <i class="fa-solid fa-cloud"></i>
+                    <h1 id="CValue">--</h1>
+                </div>
+                <div class="highlight sunrise">
+                    <div class="label">Sunrise</div>
+                    <i class="fa-solid fa-sun"></i>
+                    <h1 id="SRValue">--</h1>
+                </div>
+                <div class="highlight sunset">
+                    <div class="label">Sunset</div>
+                    <i class="fa-regular fa-sun"></i>
+                    <h1 id="SSValue">--</h1>
+                </div>
+                <div class="highlight presure">
+                    <div class="label">Pressure</div>
+                    <i class="fa-solid fa-volcano"></i>
+                    <h1 id="PValue">--</h1>
+                </div>
+            </div>
+
+            <h2 class="heading">This Week</h2>
+            <div class="forecast"></div>
+        </div>
+    </div>
+
+    <div id="wsOverlay" class="ws-overlay" aria-hidden="true">
+        <div id="wsPopup" class="ws-popup" role="dialog" aria-modal="true" aria-labelledby="wsTitle" tabindex="-1">
+            <button id="wsClose" class="ws-close" aria-label="Close suggestion">✕</button>
+            <img src="cartton.png" alt="Assistant" class="ws-cartoon" id="wsCartoon">
+            <div class="ws-content">
+                <div class="ws-title" id="wsTitle">Hello!</div>
+                <div class="ws-text" id="wsText">I'll give you a clothing suggestion based on the temperature.</div>
+                <div class="ws-clothes" id="wsClothes">—</div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <div class="footer-logo-container">
+            <img src="logo.png" alt="WeatherDash Logo"/>
+            <span>WeatherDash</span>
+        </div>
+        <p class="footer-copy">&copy; 2025 WeatherDash. All rights reserved.</p>
+    </footer>
+
+    <script>
+        const modeToggle = document.getElementById("modeToggle");
+        modeToggle.addEventListener("click", () => {
+            document.body.classList.toggle("dark-mode");
+            modeToggle.textContent = document.body.classList.contains("dark-mode") ? "☀ Light Mode" : "🌙 Dark Mode";
+        });
+
+        const getSuggestions = document.getElementById("getSuggestions");
+        const wsOverlay = document.getElementById("wsOverlay");
+        const wsPopup = document.getElementById("wsPopup");
+        const wsClose = document.getElementById("wsClose");
+        const wsTitle = document.getElementById("wsTitle");
+        const wsText = document.getElementById("wsText");
+        const wsClothes = document.getElementById("wsClothes");
+        const wsCartoon = document.getElementById("wsCartoon");
+        let __prevFocused = null;
+
+        function suggestByTemp(t) {
+            t = Number(t);
+            if (isNaN(t)) t = 0;
+            if (t >= 33) return {title:"It's very hot!", text:"Sun's strong — keep cool and hydrated. Wear breathable fabrics and sun protection.", clothes:"Light t-shirt, shorts, sunglasses, hat"};
+            if (t >= 25) return {title:"Warm and pleasant", text:"Perfect for outdoors — breathable layers that you can remove if it warms up.", clothes:"Short-sleeve shirt, chinos or light dress"};
+            if (t >= 18) return {title:"Mild with a breeze", text:"Comfortable but keep a light sweater for the evening.", clothes:"Light sweater, jeans, sneakers"};
+            if (t >= 10) return {title:"Cool — get a jacket", text:"Chilly mornings and evenings. Layer up to stay warm.", clothes:"Jacket, long-sleeve top, closed shoes"};
+            if (t >= 0) return {title:"Cold weather", text:"Wrap up warm — insulating layers and a scarf will help.", clothes:"Warm coat, scarf, beanie, gloves"};
+            return {title:"Freezing!", text:"Extremely cold — heavy layers and thermal base are necessary.", clothes:"Heavy coat, thermal layers, hat, gloves"};
+        }
+
+        function readTempFromPage() {
+            const el = document.querySelector('.temperature');
+            if (!el) return null;
+            const m = (el.textContent||'').trim().match(/-?\d+(\.\d+)?/);
+            return m ? Number(m[0]) : null;
+        }
+
+        function showSuggestionPopup(tempC, locationName='') {
+            const s = suggestByTemp(tempC);
+            wsTitle.textContent = s.title + (locationName ? ` — ${locationName}` : '');
+            wsText.textContent = s.text;
+            wsClothes.textContent = s.clothes;
+            wsCartoon.src = 'cartton.png';
+            __prevFocused = document.activeElement && document.activeElement!==document.body ? document.activeElement:getSuggestions;
+            wsOverlay.style.display='flex';
+            wsOverlay.setAttribute('aria-hidden','false');
+            requestAnimationFrame(()=>{ wsPopup.classList.add('show'); wsClose.focus(); });
+        }
+
+        function hideSuggestionPopup() {
+            if(wsOverlay.contains(document.activeElement)){
+                if(__prevFocused && typeof __prevFocused.focus==='function') __prevFocused.focus(); 
+                else getSuggestions.focus();
+            }
+            wsPopup.classList.remove('show');
+            wsOverlay.setAttribute('aria-hidden','true');
+            setTimeout(()=>{ wsOverlay.style.display='none'; },320);
+        }
+
+        getSuggestions.addEventListener('click', ()=>{
+            let temp = readTempFromPage();
+            const locationName = (document.getElementById('userLocation')?.value.trim())||'';
+            if((temp===null||isNaN(temp)) && typeof window.currentTemperature!=='undefined'){
+                const v = Number(window.currentTemperature);
+                if(!isNaN(v)) temp=v;
+            }
+            if(temp===null||isNaN(temp)){
+                const manual = prompt('Could not detect temperature on the page. Enter current temperature in °C (e.g. 22):');
+                if(manual===null) return;
+                const parsed = manual.match(/-?\d+(\.\d+)?/);
+                if(!parsed){ alert('Please enter a valid temperature.'); return; }
+                temp = Number(parsed[0]);
+            }
+            showSuggestionPopup(temp, locationName);
+        });
+
+        wsClose.addEventListener('click', hideSuggestionPopup);
+        document.addEventListener('keydown', (e)=>{ if(e.key==='Escape') hideSuggestionPopup(); });
+        wsOverlay.addEventListener('click',(e)=>{ if(e.target===wsOverlay) hideSuggestionPopup(); });
+
+        window.showWeatherSuggestion = function(tempC, locationName=''){
+            if(typeof tempC==='undefined'||isNaN(Number(tempC))) return;
+            showSuggestionPopup(Number(tempC), locationName);
+        };
+    </script>
+</body>
+</html>

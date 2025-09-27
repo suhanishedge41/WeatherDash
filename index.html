@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Weather Dashboard - Landing (Storm + Sun Rise)</title>
+  <style>
+    :root{
+      --sunny-bg: url("https://i.ibb.co/wJ3K0Qk/sunny-sky.jpg");
+      --storm-bg: url("https://i.ibb.co/2kQ7m2N/storm-sample.jpg");
+      --transition-time: 700ms;
+
+      /* text colors */
+      --text-sunny: #0b3d91;
+      --text-storm: #ffffff;
+      --text-sub-sunny: #e6eefc;
+      --text-sub-storm: #ffffff;
+    }
+
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      font-family:Arial, sans-serif;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      min-height:100vh;
+      position:relative;
+      overflow:hidden;
+      color:var(--text-sunny);
+      background-image: linear-gradient(120deg,#4facfe,#00f2fe), var(--sunny-bg);
+      background-size: cover;
+      background-position: center;
+      transition: background-image var(--transition-time) ease-in-out,
+                  filter var(--transition-time) ease-in-out,
+                  color var(--transition-time) ease-in-out;
+    }
+
+    /* storm mode overrides (body gets `storm` class in JS) */
+    body.storm {
+      color: var(--text-storm);
+      background-image: linear-gradient(120deg,#263042,#0f1720), var(--storm-bg);
+      filter:contrast(.9) saturate(.9) brightness(.74);
+    }
+
+    /* container text with subtle backdrop to ensure legibility */
+    .container{
+      z-index:60;
+      text-align:center;
+      padding:1.6rem 2.2rem;
+      background: rgba(0,0,0,0.18);
+      border-radius:12px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.22);
+      animation: fadeInUp 600ms ease-out both;
+      backdrop-filter: blur(4px) saturate(120%);
+      max-width: 960px;
+      width: calc(100% - 48px);
+    }
+
+    /* ---------- LOGO (ADDED / UPDATED) ---------- */
+    .logo {
+      display:block;
+      margin: 0 auto 1rem;
+      width: 92px;       
+      height: auto;
+      border-radius: 10px; 
+      box-shadow: 0 8px 20px rgba(0,0,0,0.12);
+      transition: transform 220ms ease, opacity 220ms ease;
+      opacity: 1;
+    }
+    .logo.hidden { opacity: 0; pointer-events: none; }
+    .logo:hover { transform: translateY(-3px) scale(1.03); }
+    @media (max-width:520px) { .logo { width: 72px } }
+
+    /* Heading & paragraph use variables so they switch automatically */
+    h1{
+      font-size:2.4rem;
+      margin-bottom:.5rem;
+      color: var(--text-sunny);
+      text-shadow:
+        0 1px 0 rgba(255,255,255,0.03),
+        0 6px 18px rgba(0,0,0,0.18);
+      line-height:1.05;
+      transition: color var(--transition-time) ease, text-shadow var(--transition-time) ease;
+    }
+    /* in storm mode force white */
+    body.storm h1{
+      color: var(--text-storm);
+      text-shadow:
+        0 1px 0 rgba(255,255,255,0.06),
+        0 10px 30px rgba(0,0,0,0.6);
+    }
+
+    p{
+      font-size:1.05rem;
+      margin-bottom:1rem;
+      color: var(--text-sub-sunny);
+      text-shadow: 0 4px 12px rgba(0,0,0,0.14);
+      transition: color var(--transition-time) ease, text-shadow var(--transition-time) ease;
+    }
+    body.storm p{ color: var(--text-sub-storm); text-shadow: 0 6px 20px rgba(0,0,0,0.5); }
+
+    button{
+      padding:10px 20px;border-radius:999px;border:0;font-weight:600;
+      background:#ffffff;color:#006b9a;cursor:pointer;box-shadow:0 8px 20px rgba(0,0,0,0.18);
+    }
+    button:hover{transform:translateY(-3px);transition:.18s}
+
+    /* --- clouds & effects --- */
+    .sky-layer{position:absolute;inset:0;pointer-events:none;z-index:10}
+    .cloud-svg{position:absolute;width:360px;height:auto;opacity:0.95;transform:translateX(-40vw);filter:drop-shadow(0 14px 30px rgba(0,0,0,0.18));will-change:transform;}
+    .cloud-1{top:12%;left:-20%;animation:floatLR 45s linear infinite}
+    .cloud-2{top:38%;left:-30%;width:480px;animation:floatLR 58s linear infinite}
+    .cloud-3{top:66%;left:-10%;width:300px;animation:floatLR 36s linear infinite}
+    @keyframes floatLR{0%{transform:translateX(-40vw) translateY(0)}50%{transform:translateX(100vw) translateY(6px)}100%{transform:translateX(-40vw) translateY(0)}}
+
+    .lightning-layer{position:absolute;inset:0;z-index:30;pointer-events:none}
+    .flash{position:absolute;inset:0;background:#fff;opacity:0;z-index:28;pointer-events:none;transition:opacity .06s linear;mix-blend-mode:screen}
+    .rain-layer{position:absolute;inset:0;z-index:25;pointer-events:none;opacity:0;transition:opacity .18s linear}
+    .drop{position:absolute;top:-10vh;width:2px;height:14vh;opacity:.25;border-radius:2px;background:linear-gradient(180deg,rgba(255,255,255,0.85),rgba(255,255,255,0.25));animation:fall linear infinite;transform:translateY(-10vh);filter:blur(.4px)}
+    @keyframes fall{0%{transform:translateY(-10vh)}100%{transform:translateY(120vh)}}
+
+    /* cloud darkening in storm */
+    body.storm .cloud-fill ellipse { fill: url(#c1dark) !important; }
+
+    /* --- Sun element (initially hidden below horizon) --- */
+    .sun {
+      position:absolute;
+      left:8%;
+      bottom:-18%;
+      width:130px;
+      height:130px;
+      z-index:15; 
+      transform: translateY(0);
+      transition:transform 900ms cubic-bezier(.22,.9,.35,1), opacity 400ms;
+      opacity:0;
+      pointer-events:none;
+      filter: drop-shadow(0 18px 40px rgba(255,170,60,0.25));
+    }
+    .sun .core{transform-origin:center; animation: sunGlow 2200ms infinite alternate;}
+    @keyframes sunGlow{from{transform:scale(1)} to{transform:scale(1.06)}}
+
+    /* when sun rises we move it up and make visible */
+    .sun.rise{ bottom:6%; transform: translateY(-10%); opacity:1; }
+
+    @keyframes fadeInUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+    @media (max-width:520px){h1{font-size:1.6rem}.cloud-svg{width:260px}.sun{width:90px;height:90px;left:6%}}
+
+    
+
+    /* tablet and desktop adjustments */
+    @media (min-width: 768px) {
+      .container { max-width: 980px; width: calc(100% - 64px); padding: 1.2rem 1.6rem; margin: 4vh auto; }
+      h1 { font-size: 2rem; }
+      .cloud-svg { width: 320px; }
+    }
+
+    /* desktop */
+    @media (min-width: 1100px) {
+      .container { max-width: 1200px; padding: 1.6rem 2.4rem; margin: 8vh auto; }
+      h1 { font-size: 2.4rem; }
+      .sun { width: 130px; height: 130px; left:8%; }
+    }
+
+    /* mobile portrait */
+    @media (max-width: 520px) {
+      /* allow container to sit lower (not clipped) */
+      body { align-items: flex-start; padding: 12px; min-height: 100vh; overflow-x: hidden; }
+      .container {
+        width: calc(100% - 28px);
+        margin-top: 14vh;
+        padding: 12px;
+        border-radius: 12px;
+      }
+      .logo { width: 64px; }
+      h1 { font-size: 1.4rem; margin-bottom: .25rem; }
+      p { font-size: 0.95rem; }
+      .cloud-svg { width: 220px; }
+      .cloud-1{top:6%;left:-30%}
+      .cloud-2{top:26%;left:-40%;width:340px}
+      .cloud-3{top:54%;left:-15%;width:220px}
+      .sun { width: 72px; height: 72px; left: 4%; bottom: -22%; }
+      .drop { height: 10vh; opacity: .22; filter: blur(.3px) }
+      button { padding: 12px 16px; font-size: .95rem; }
+      /* reduce heavy shadow & backdrop effects on mobile for performance */
+      .container { box-shadow: 0 10px 24px rgba(0,0,0,0.12); backdrop-filter: blur(2px); }
+      /* smaller keyframe distance to avoid jank */
+      @keyframes floatLR{0%{transform:translateX(-40vw) translateY(0)}50%{transform:translateX(90vw) translateY(4px)}100%{transform:translateX(-40vw) translateY(0)}}
+    }
+
+    /* prefers reduced motion */
+    @media (prefers-reduced-motion: reduce) {
+      .cloud-svg, .sun, .drop, .bolt { animation: none !important; transition: none !important; }
+      .cloud-svg { transform: translateX(0); }
+      .container { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <img class="logo" id="siteLogo" src="logo.png" alt="WeatherDash logo"
+         data-sunny="logo.png" data-storm="logo-storm.png">
+
+    <h1>Welcome to WeatherDash</h1>
+    <p>Check the current weather in your city</p>
+    <button onclick="goToDashboard()">Check Weather</button>
+  </div>
+
+  <!-- Sun SVG (hidden until rise) -->
+  <svg class="sun" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <radialGradient id="sungrad" cx="50%" cy="40%">
+        <stop offset="0%" stop-color="#fff59a"/>
+        <stop offset="55%" stop-color="#ffd166"/>
+        <stop offset="100%" stop-color="#ff9e33"/>
+      </radialGradient>
+    </defs>
+    <g class="core">
+      <circle cx="60" cy="60" r="28" fill="url(#sungrad)"/>
+      <!-- subtle rays -->
+      <g opacity="0.12" stroke="#ffd166" stroke-linecap="round" stroke-width="6">
+        <line x1="60" y1="6" x2="60" y2="0"/>
+        <line x1="60" y1="114" x2="60" y2="120"/>
+        <line x1="6" y1="60" x2="0" y2="60"/>
+        <line x1="114" y1="60" x2="120" y2="60"/>
+        <line x1="18" y1="18" x2="12" y2="12"/>
+        <line x1="102" y1="102" x2="108" y2="108"/>
+        <line x1="18" y1="102" x2="12" y2="108"/>
+        <line x1="102" y1="18" x2="108" y2="12"/>
+      </g>
+    </g>
+  </svg>
+
+  <!-- clouds -->
+  <div class="sky-layer" aria-hidden="true">
+    <svg class="cloud-svg cloud-1" viewBox="0 0 200 80" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <linearGradient id="c1" x1="0" x2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e6f7ff"/></linearGradient>
+        <linearGradient id="c1dark" x1="0" x2="1"><stop offset="0" stop-color="#666"/><stop offset="1" stop-color="#444"/></linearGradient>
+      </defs>
+      <g class="cloud-fill" fill="url(#c1)"><ellipse cx="50" cy="40" rx="42" ry="28"/><ellipse cx="96" cy="32" rx="46" ry="30"/><ellipse cx="145" cy="42" rx="32" ry="22"/></g>
+    </svg>
+
+    <svg class="cloud-svg cloud-2" viewBox="0 0 300 90" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+      <g class="cloud-fill" fill="url(#c1)"><ellipse cx="70" cy="44" rx="54" ry="32"/><ellipse cx="150" cy="32" rx="70" ry="38"/><ellipse cx="230" cy="46" rx="50" ry="34"/></g>
+    </svg>
+
+    <svg class="cloud-svg cloud-3" viewBox="0 0 180 70" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+      <g class="cloud-fill" fill="url(#c1)"><ellipse cx="48" cy="34" rx="36" ry="22"/><ellipse cx="100" cy="28" rx="48" ry="26"/><ellipse cx="140" cy="36" rx="28" ry="18"/></g>
+    </svg>
+  </div>
+
+  <!-- lightning & rain -->
+  <div class="lightning-layer" aria-hidden="true">
+    <div class="flash"></div>
+    <svg class="bolt bolt-1" viewBox="0 0 64 120" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="left:50%;top:18%;width:120px;height:220px;position:absolute;transform:translateX(-50%) translateY(-10%);opacity:0;">
+      <path d="M24 0 L56 48 L36 48 L44 120 L8 62 L28 62 Z" fill="#fff8d6" opacity="0.95"/>
+    </svg>
+    <svg class="bolt bolt-2" viewBox="0 0 64 120" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" style="left:30%;top:28%;width:90px;position:absolute;opacity:0;">
+      <path d="M20 0 L52 42 L32 42 L40 110 L6 60 L26 60 Z" fill="#fff" opacity="0.9"/>
+    </svg>
+  </div>
+
+  <div class="rain-layer" aria-hidden="true"></div>
+
+  <script>
+    function goToDashboard(){ window.location.href = "dashboard.html" }
+
+    const stormDuration = 7000;
+    const normalDuration = 8000;
+    const body = document.body;
+    const flash = document.querySelector('.flash');
+    const bolt1 = document.querySelector('.bolt-1');
+    const bolt2 = document.querySelector('.bolt-2');
+    const rainLayer = document.querySelector('.rain-layer');
+    const sunEl = document.querySelector('.sun');
+
+    // logo element for optional swapping
+    const logoEl = document.getElementById('siteLogo');
+
+    // Robust logo swap: preload target, fallback to sunny, fade transition, and console warnings.
+    function preloadImage(src) {
+      return new Promise((resolve, reject) => {
+        if(!src) return reject(new Error('no-src'));
+        const img = new Image();
+        img.onload = () => resolve(src);
+        img.onerror = () => reject(new Error('failed-load'));
+        img.src = src;
+      });
+    }
+
+    async function updateLogoForMode(){
+      if(!logoEl) return;
+      const sunnySrc = logoEl.dataset.sunny || logoEl.getAttribute('src') || 'logo.png';
+      const stormSrc = logoEl.dataset.storm || null;
+
+      // ensure logo is visible
+      logoEl.classList.remove('hidden');
+      logoEl.style.display = 'block';
+
+      if(body.classList.contains('storm') && stormSrc){
+        // try to preload storm image
+        try{
+          await preloadImage(stormSrc);
+          // fade
+          logoEl.classList.add('hidden');
+          setTimeout(()=>{ logoEl.src = stormSrc; logoEl.classList.remove('hidden'); }, 180);
+        }catch(e){
+          console.warn('Storm logo failed to load:', stormSrc, e);
+          // fallback to sunny
+          if(logoEl.src !== sunnySrc){
+            logoEl.classList.add('hidden');
+            setTimeout(()=>{ logoEl.src = sunnySrc; logoEl.classList.remove('hidden'); }, 180);
+          }
+        }
+      } else {
+        // revert to sunny/default logo (preload to reduce flicker)
+        try{
+          await preloadImage(sunnySrc);
+          logoEl.classList.add('hidden');
+          setTimeout(()=>{ logoEl.src = sunnySrc; logoEl.classList.remove('hidden'); }, 160);
+        }catch(e){
+          // if default fails, just show whatever is set
+          console.warn('Default logo failed to preload:', sunnySrc, e);
+          logoEl.style.display = 'block';
+        }
+      }
+    }
+
+    // create raindrops
+    function makeRain(count=80){
+      rainLayer.innerHTML = '';
+      for(let i=0;i<count;i++){
+        const d = document.createElement('div');
+        d.className='drop';
+        d.style.left = (Math.random()*100) + 'vw';
+        d.style.animationDuration = (0.6 + Math.random()*1.0) + 's';
+        d.style.opacity = (0.12 + Math.random()*0.5);
+        d.style.top = (-5 - Math.random()*30) + 'vh';
+        d.style.animationDelay = (Math.random()*-2) + 's';
+        rainLayer.appendChild(d);
+      }
+      if(!document.getElementById('rain-keyframes')){
+        const s = document.createElement('style'); s.id='rain-keyframes';
+        s.innerHTML = `@keyframes fall{0%{transform:translateY(-10vh)}100%{transform:translateY(120vh)}}`;
+        document.head.appendChild(s);
+      }
+    }
+
+    // Responsive helper: pick fewer drops on small screens
+    function updateRainByViewport() {
+      const isMobile = window.matchMedia('(max-width:520px)').matches;
+      const isTablet = window.matchMedia('(min-width:521px) and (max-width:1024px)').matches;
+      // mobile small -> 28, tablet medium -> 60, desktop -> 90
+      const count = isMobile ? 28 : (isTablet ? 60 : 90);
+      // If page is currently storming, re-create rain with chosen count
+      if (body.classList.contains('storm')) {
+        makeRain(count);
+      } else {
+        // else prepare a small pool so entering storm is smooth
+        makeRain(0);
+      }
+    }
+
+    // lightning sequence
+    function lightningSequence(){
+      const flashes = [0,120,330,600].sort(()=>Math.random()-0.5).slice(0,3);
+      flashes.forEach(t=>{
+        setTimeout(()=>{
+          flash.style.opacity = 0.85 - Math.random()*0.25;
+          const which = Math.random() > 0.6 ? bolt2 : bolt1;
+          which.style.opacity = 1;
+          which.style.transform = `translateX(${(Math.random()*40-20)}px) scale(${0.9 + Math.random()*0.3}) rotate(${Math.random()*10-5}deg)`;
+          setTimeout(()=>{ which.style.opacity = 0; flash.style.opacity = 0; }, 90 + Math.random()*160);
+        }, t);
+      });
+    }
+
+    // ENTER storm: show rain, lightning; hide sun
+    function enterStorm(){
+      body.classList.add('storm');
+      updateLogoForMode();
+      // cloud dark fill
+      document.querySelectorAll('.cloud-fill').forEach(g=>{
+        g.querySelectorAll('ellipse').forEach(el=> el.setAttribute('fill','url(#c1dark)'));
+      });
+
+      // show rain (use responsive count)
+      const isMobile = window.matchMedia('(max-width:520px)').matches;
+      const isTablet = window.matchMedia('(min-width:521px) and (max-width:1024px)').matches;
+      const count = isMobile ? 28 : (isTablet ? 60 : 90);
+      makeRain(count);
+      rainLayer.style.opacity = 1;
+
+      // hide sun immediately
+      sunEl.classList.remove('rise');
+      sunEl.style.opacity = 0;
+
+      // lightning
+      lightningSequence();
+      const repeat = setTimeout(lightningSequence, 1200 + Math.random()*1500);
+      body._stormTimers = body._stormTimers || [];
+      body._stormTimers.push(repeat);
+    }
+
+    // EXIT storm: stop rain, run sun-rise animation
+    function exitStorm(){
+      body.classList.remove('storm');
+      updateLogoForMode();
+      // restore cloud fill
+      document.querySelectorAll('.cloud-fill').forEach(g=>{
+        g.querySelectorAll('ellipse').forEach(el=> el.setAttribute('fill','url(#c1)'));
+      });
+
+      // fade out rain quickly
+      rainLayer.style.opacity = 0;
+      // clear raindrops after short delay so it doesn't block performance
+      setTimeout(()=> { if(!body.classList.contains('storm')) rainLayer.innerHTML = ''; }, 700);
+
+      // sun rise: ensure sun is positioned below, then add .rise to animate up
+      sunEl.style.opacity = 0;
+      // force reflow then add class to trigger transition
+      void sunEl.offsetWidth;
+      sunEl.classList.add('rise');
+
+      // ensure any scheduled lightning calls cleared
+      if(body._stormTimers){ body._stormTimers.forEach(t=>clearTimeout(t)); body._stormTimers=[] }
+    }
+
+    // loop: storm -> normal
+    function stormLoop(){
+      // small initial delay so page loads in sunny mode
+      setTimeout(function cycle(){
+        enterStorm();
+        setTimeout(()=>{
+          exitStorm();
+          setTimeout(cycle, normalDuration);
+        }, stormDuration);
+      }, normalDuration/2);
+    }
+
+    // init
+    makeRain(0); // empty at start
+    updateLogoForMode(); // set initial logo
+    updateRainByViewport(); // set initial rain config
+    stormLoop();
+    bolt1.style.opacity = 0; bolt2.style.opacity = 0;
+
+    // accessibility: reduced-motion => disable storm loop
+    if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){
+      // show sun immediately if reduced motion
+      exitStorm();
+      // cancel any storm scheduling
+      if(body._stormTimers){ body._stormTimers.forEach(t=>clearTimeout(t)); body._stormTimers=[] }
+    }
+
+    // resize handling for rain distribution (debounced)
+    let resizeTimer;
+    window.addEventListener('resize', ()=> {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(()=>{
+        updateRainByViewport();
+        // if storm mode, also re-create raindrops for new count
+        if(body.classList.contains('storm')) {
+          const isMobile = window.matchMedia('(max-width:520px)').matches;
+          const isTablet = window.matchMedia('(min-width:521px) and (max-width:1024px)').matches;
+          const count = isMobile ? 28 : (isTablet ? 60 : 90);
+          makeRain(count);
+        }
+      }, 250);
+    });
+
+    // Optional: click the sun to toggle (for quick testing)
+    sunEl.addEventListener('click', ()=> {
+      if(body.classList.contains('storm')) exitStorm(); else enterStorm();
+    });
+  </script>
+</body>
+</html>
